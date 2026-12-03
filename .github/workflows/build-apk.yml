@@ -11,11 +11,27 @@ jobs:
       - name: Get the code
         uses: actions/checkout@v4
 
-      # Works whether you uploaded the zip as it is or unzipped it first.
+      # Finds the project wherever it was uploaded: loose files, a folder, or the zip.
       - name: Find the project
         run: |
-          if [ ! -f settings.gradle ]; then unzip -q ChessPuzzles-android-project.zip; fi
-          if [ -f settings.gradle ]; then echo "PROJECT_DIR=." >> "$GITHUB_ENV"; else echo "PROJECT_DIR=ChessPuzzles" >> "$GITHUB_ENV"; fi
+          set -e
+          find_project() { find . -name settings.gradle -not -path './.git/*' -print -quit; }
+          f=$(find_project)
+          if [ -z "$f" ]; then
+            z=$(find . -iname '*.zip' -not -path './.git/*' -print -quit)
+            if [ -n "$z" ]; then
+              echo "Unzipping $z"
+              unzip -q -o "$z" -d unzipped
+              f=$(find_project)
+            fi
+          fi
+          if [ -z "$f" ]; then
+            echo "::error::Could not find the Android project (settings.gradle). Files in this repository:"
+            find . -not -path './.git/*' -type f | head -50
+            exit 1
+          fi
+          echo "Project folder: $(dirname "$f")"
+          echo "PROJECT_DIR=$(dirname "$f")" >> "$GITHUB_ENV"
 
       - name: Set up Java
         uses: actions/setup-java@v4
