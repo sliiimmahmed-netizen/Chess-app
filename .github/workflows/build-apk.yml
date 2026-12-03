@@ -1,0 +1,40 @@
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      # Works whether you uploaded the zip as it is or unzipped it first.
+      - name: Find the project
+        run: |
+          if [ ! -f settings.gradle ]; then unzip -q ChessPuzzles-android-project.zip; fi
+          if [ -f settings.gradle ]; then echo "PROJECT_DIR=." >> "$GITHUB_ENV"; else echo "PROJECT_DIR=ChessPuzzles" >> "$GITHUB_ENV"; fi
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '8.7'
+
+      - name: Build the APK
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: gradle assembleDebug --no-daemon
+
+      - name: Save the APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChessPuzzles-apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+          
